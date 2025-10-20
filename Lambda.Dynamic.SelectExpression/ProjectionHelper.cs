@@ -115,13 +115,20 @@ namespace Lambda.Dynamic.SelectExpression
                     continue;
                 }
 
+                // Skip deep nesting unless loadChildren is enabled
+                if (currentLevel > 2 && loadChildren == false)
+                {
+                    continue;
+                }
 
-                if (typeof(IEnumerable).IsAssignableFrom(sharedProperty.TEntityProperty.PropertyType) && currentLevel == 1)
+                // Handle collections (including internal/nested collections)
+                if (typeof(IEnumerable).IsAssignableFrom(sharedProperty.TEntityProperty.PropertyType)
+                    && sharedProperty.TEntityProperty.PropertyType != typeof(string)
+                    && sharedProperty.TEntityProperty.PropertyType.IsGenericType)
                 {
                     var innerEntityType = sharedProperty.TEntityProperty.PropertyType.GetGenericArguments()[0];
                     var innerResponseType = sharedProperty.TResponseProperty.PropertyType.GetGenericArguments()[0];
                     var enumerableType = typeof(IEnumerable<>).MakeGenericType(innerResponseType);
-                    //var innerParameter = Expression.Parameter(innerEntityType, "inner");
                     var innerLambda = CreateProjection(innerEntityType, innerResponseType, loadChildren);
 
                     var selectGenericMethod = selectMethod.MakeGenericMethod(innerEntityType, innerResponseType);
@@ -130,11 +137,6 @@ namespace Lambda.Dynamic.SelectExpression
                     var convertExpression = Expression.Convert(selectCall, enumerableType);
                     var memberAssignment = Expression.Bind(sharedProperty.TResponseProperty, convertExpression);
                     bindings.Add(memberAssignment);
-                    continue;
-                }
-
-                if (currentLevel > 2 && loadChildren == false)
-                {
                     continue;
                 }
 
